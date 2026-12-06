@@ -70,6 +70,11 @@ jobs:
     needs: render-chunks
     runs-on: ubuntu-latest
     steps:
+      - name: Install FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+
       - name: Download all rendered chunks
         uses: actions/download-artifact@v4
         with:
