@@ -1,0 +1,57 @@
+name: Render Sumasagot Remotion Video (Full HD)
+
+on:
+  workflow_dispatch:
+    inputs:
+      concurrency:
+        description: "Remotion concurrency (1-4)"
+        required: true
+        default: "4"
+      scale:
+        description: "Render scale (1 = Full HD)"
+        required: true
+        default: "1"
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Download and extract sumasagot-project.zip
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v1.0 -p "sumasagot-project.zip" -D .
+          unzip -o sumasagot-project.zip -d .
+
+      - name: Install dependencies and render Full HD
+        env:
+          CONCURRENCY: ${{ github.event.inputs.concurrency }}
+          SCALE: ${{ github.event.inputs.scale }}
+        run: |
+          PKG_DIR=$(dirname "$(find . -maxdepth 3 -name package.json | head -n 1)")
+          echo "Found project directory: $PKG_DIR"
+          cd "$PKG_DIR"
+          npm ci
+          npx remotion compositions src/index.ts
+          COMP_ID=$(grep -oE 'id=["'"'"'][^"'"'"']+["'"'"']' src/Root.tsx | head -n 1 | sed -E 's/id=["'"'"']([^"'"'"']+)["'"'"']/\1/')
+          echo "Using composition: ${COMP_ID:-Main} | concurrency=${CONCURRENCY:-4} | scale=${SCALE:-1}"
+          mkdir -p /tmp/out
+          npx remotion render src/index.ts "${COMP_ID:-Main}" /tmp/out/sumasagot-fhd.mp4 \
+            --gl=swangle \
+            --concurrency="${CONCURRENCY:-4}" \
+            --scale="${SCALE:-1}"
+
+      - name: Upload rendered MP4
+        uses: actions/upload-artifact@v4
+        with:
+          name: rendered-sumasagot-fhd
+          path: /tmp/out/sumasagot-fhd.mp4
+          
