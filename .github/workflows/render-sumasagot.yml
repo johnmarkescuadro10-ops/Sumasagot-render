@@ -32,14 +32,12 @@ jobs:
           unzip -o sumasagot-project.zip -d .
 
       - name: Install dependencies and render Full HD
+        working-directory: sumasagot
         env:
           CONCURRENCY: ${{ github.event.inputs.concurrency }}
           SCALE: ${{ github.event.inputs.scale }}
         run: |
-          PKG_DIR=$(dirname "$(find . -maxdepth 3 -name package.json | head -n 1)")
-          echo "Found project directory: $PKG_DIR"
-          cd "$PKG_DIR"
-          npm ci
+          npm install
           npx remotion compositions src/index.ts
           COMP_ID=$(grep -oE 'id=["'"'"'][^"'"'"']+["'"'"']' src/Root.tsx | head -n 1 | sed -E 's/id=["'"'"']([^"'"'"']+)["'"'"']/\1/')
           echo "Using composition: ${COMP_ID:-Main} | concurrency=${CONCURRENCY:-4} | scale=${SCALE:-1}"
