@@ -1,10 +1,10 @@
-name: Render Sumasagot Remotion Video (Full HD)
+name: Render Sumasagot Remotion Video (4x Parallel Full HD)
 
 on:
   workflow_dispatch:
     inputs:
       concurrency:
-        description: "Remotion concurrency (1-4)"
+        description: "Remotion concurrency per runner (1-4)"
         required: true
         default: "4"
       scale:
@@ -13,8 +13,20 @@ on:
         default: "1"
 
 jobs:
-  render:
+  render-chunks:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - chunk: "0"
+            frames: "0-704"
+          - chunk: "1"
+            frames: "705-1409"
+          - chunk: "2"
+            frames: "1410-2114"
+          - chunk: "3"
+            frames: "2115-2819"
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -31,21 +43,51 @@ jobs:
           gh release download v1.0 -p "sumasagot-project.zip" -D .
           unzip -o sumasagot-project.zip -d .
 
-      - name: Install dependencies and render Full HD
+      - name: Install dependencies and render chunk ${{ matrix.chunk }}
         working-directory: sumasagot
         env:
           CONCURRENCY: ${{ github.event.inputs.concurrency }}
           SCALE: ${{ github.event.inputs.scale }}
         run: |
           npm install
-          npx remotion compositions src/index.ts
-          mkdir -p /tmp/out
-          npx remotion render src/index.ts HorrorShort /tmp/out/sumasagot-fhd.mp4 \
-            --gl=swangle \
+          mkdir -p /tmp/chunks
+          npx remotion render src/index.ts HorrorShort /tmp/chunks/chunk-${{ matrix.chunk }}.mp4 \
+            --frames=${{ matrix.frames }} \
+            --image-format=jpeg \
+            --jpeg-quality=90 \
+            --x264-preset=veryfast \
+            --crf=22 \
             --concurrency="${CONCURRENCY:-4}" \
             --scale="${SCALE:-1}"
 
-      - name: Upload rendered MP4
+      - name: Upload chunk ${{ matrix.chunk }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: chunk-${{ matrix.chunk }}
+          path: /tmp/chunks/chunk-${{ matrix.chunk }}.mp4
+
+  merge:
+    needs: render-chunks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all rendered chunks
+        uses: actions/download-artifact@v4
+        with:
+          path: /tmp/chunks
+          merge-multiple: true
+
+      - name: Stitch chunks with FFmpeg
+        run: |
+          mkdir -p /tmp/out
+          cat << 'EOF' > /tmp/chunks/list.txt
+          file '/tmp/chunks/chunk-0.mp4'
+          file '/tmp/chunks/chunk-1.mp4'
+          file '/tmp/chunks/chunk-2.mp4'
+          file '/tmp/chunks/chunk-3.mp4'
+          EOF
+          ffmpeg -f concat -safe 0 -i /tmp/chunks/list.txt -c copy /tmp/out/sumasagot-fhd.mp4
+
+      - name: Upload final Full HD MP4
         uses: actions/upload-artifact@v4
         with:
           name: rendered-sumasagot-fhd
