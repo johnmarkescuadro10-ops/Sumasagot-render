@@ -38,12 +38,9 @@ jobs:
           SCALE: ${{ github.event.inputs.scale }}
         run: |
           npm install
-          COMP_LIST=$(npx remotion compositions src/index.ts)
-          echo "$COMP_LIST"
-          COMP_ID=$(echo "$COMP_LIST" | awk '$2 ~ /^[0-9]+$/ && $3 ~ /^[0-9]+x[0-9]+$/ && $4 ~ /^[0-9]+$/ {print $4, $1}' | sort -nr | head -n 1 | awk '{print $2}')
-          echo "Selected longest composition: ${COMP_ID} | concurrency=${CONCURRENCY:-4} | scale=${SCALE:-1}"
+          npx remotion compositions src/index.ts
           mkdir -p /tmp/out
-          npx remotion render src/index.ts "${COMP_ID}" /tmp/out/sumasagot-fhd.mp4 \
+          npx remotion render src/index.ts HorrorShort /tmp/out/sumasagot-fhd.mp4 \
             --gl=swangle \
             --concurrency="${CONCURRENCY:-4}" \
             --scale="${SCALE:-1}"
